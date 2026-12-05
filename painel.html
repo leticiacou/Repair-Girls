@@ -19,6 +19,7 @@
       <li><a href="como-funciona.html">Como Funciona</a></li>
       <li><a href="materiais.html">Materiais</a></li>
       <li><a href="contato.html">SAQ &amp; Contato</a></li>
+      <li><a href="central-contato.html">Central de Contato</a></li>
       <li><a href="painel.html" class="active btn-login-nav" id="openLogin">Meu Painel</a></li>
     </ul>
     <button class="hamburger" id="hamburger" aria-label="Menu">
@@ -78,10 +79,12 @@
             <div class="price-tag" id="priceEstimate" style="font-size:1.1rem;"></div>
             <p class="price-estimate">O valor final pode variar conforme a complexidade do serviço.</p>
           </div>
-          <div class="form-group" id="professionalPickerGroup" style="display:none;">
-            <label>Quem vai realizar o serviço?</label>
-            <div class="pro-picker" id="professionalPicker"></div>
-            <p class="price-estimate" id="professionalPickerHint">Escolha uma profissional ou deixe a Repair Girls escolher para você.</p>
+          <div class="form-group">
+            <label for="bookingPayment">Forma de pagamento</label>
+            <select id="bookingPayment" required>
+              <option value="pix">Pix</option>
+              <option value="card">Cartão de crédito</option>
+            </select>
           </div>
           <div class="form-group">
             <label for="bookingDate">Data</label>
@@ -109,6 +112,7 @@
             <label for="bookingDesc">Descreva o problema</label>
             <textarea id="bookingDesc" placeholder="Ex: A torneira da cozinha está vazando..." required></textarea>
           </div>
+          <p class="form-note" style="margin-bottom:1rem;">💡 A demanda fica aberta até uma profissional disponível e <strong>perto do seu endereço</strong> aceitar.</p>
           <button type="submit" class="btn btn-primary" style="width:100%;">Agendar serviço</button>
         </form>
       </div>
@@ -137,10 +141,6 @@
             <label for="profileEmail">E-mail</label>
             <input type="email" id="profileEmail" disabled />
             <small class="form-note">O e-mail é usado para login e não pode ser alterado.</small>
-          </div>
-          <div class="form-group">
-            <label for="profilePhone">Telefone / WhatsApp</label>
-            <input type="tel" id="profilePhone" placeholder="(11) 90000-0000" />
           </div>
           <div class="form-group">
             <label for="profileLocation">Cidade / Localização</label>
@@ -216,10 +216,6 @@
             <input type="password" id="regPassword" placeholder="Mínimo 6 caracteres" required minlength="6" />
           </div>
           <div class="form-group">
-            <label for="regPhone">Telefone / WhatsApp (opcional)</label>
-            <input type="tel" id="regPhone" placeholder="(11) 90000-0000" />
-          </div>
-          <div class="form-group">
             <label for="regLocation">Cidade / Localização</label>
             <div class="location-row">
               <input type="text" id="regLocation" placeholder="Ex.: Campinas, SP" required />
@@ -242,12 +238,15 @@
 
   <footer class="footer">
     <p>&copy; 2026 <strong>Repair Girls</strong> — Todos os direitos reservados.</p>
+    <p class="footer-links"><a href="central-contato.html">Central de Contato</a></p>
     <p style="margin-top:0.5rem;">Feito com 💖 por mulheres, para mulheres.</p>
   </footer>
 
   <script src="js/auth.js"></script>
   <script src="js/professionals.js"></script>
+  <script src="js/bookings.js"></script>
   <script src="js/app.js"></script>
   <script src="js/dashboard.js"></script>
+  <script src="js/pro-bot.js"></script>
 </body>
 </html>
