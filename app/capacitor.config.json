@@ -1,0 +1,8 @@
+{
+  "appId": "com.leticiacou.repairgirls",
+  "appName": "Repair Girls",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}
