@@ -70,8 +70,10 @@ const RGDemoBot = (() => {
   ];
 
   // ===== Utilitários =====
+  // O bot roda sempre neste projeto acadêmico — as demandas fake
+  // sincronizam com o Supabase como qualquer outro dado.
   function isDemoMode() {
-    return !(window.RG_CONFIG && RG_CONFIG.useSupabase === true);
+    return true;
   }
 
   function rand(max) { return Math.floor(Math.random() * max); }

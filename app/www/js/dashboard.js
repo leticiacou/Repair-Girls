@@ -264,7 +264,6 @@
       const newDemandId = demand.id;
       const delay = 2500 + Math.random() * 2000;
       setTimeout(() => {
-        if (window.RG_CONFIG && RG_CONFIG.useSupabase === true) return;
         simulateAcceptance(newDemandId);
         renderDashboard();
       }, delay);
