@@ -77,6 +77,7 @@
     renderCourses();
     renderProfile();
     renderNotifications();
+    if (window.RGDemoBot && RGDemoBot.tick) RGDemoBot.tick(true);
   }
 
   function renderNotifBadge() {

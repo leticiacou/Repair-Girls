@@ -2,11 +2,10 @@
  * Dados de demonstração — clientes/profissionais fake, CPFs e telefones
  * aleatórios, chaves PIX simuladas e utilitários para o bot de demandas.
  * Na versão v2 faz migração: mantém usuários existentes e só adiciona o que falta.
+ * RGDemoUtils fica disponível em todas as páginas (mesmo após o seed).
  */
 (function () {
   const SEEDED_KEY = 'rg_demo_seeded_v2';
-  if (localStorage.getItem(SEEDED_KEY)) return;
-
   const now = new Date().toISOString();
   const photo = 'https://i.pravatar.cc/300?img=47';
   const photo2 = 'https://i.pravatar.cc/300?img=44';
@@ -43,18 +42,16 @@
     return '(' + ddd + ') ' + num.slice(0, 5) + '-' + num.slice(5);
   }
 
-  window.RGDemoUtils = { randInt, pick, randomCPF, randomPhone };
-
-  // ===== Clientes fake que "pedem" demandas para as profissionais =====
+  // ===== Perfis de clientes gerados por bot =====
   const firstNames = ['Ana', 'Beatriz', 'Camila', 'Debora', 'Eduarda', 'Fernanda', 'Gabriela', 'Helena', 'Isabela', 'Julia', 'Larissa', 'Mariana', 'Natália', 'Olívia', 'Paula', 'Rafaela', 'Sabrina', 'Tatiane', 'Valentina', 'Yasmin'];
   const lastNames = ['Silva', 'Souza', 'Oliveira', 'Santos', 'Ferreira', 'Almeida', 'Costa', 'Pereira', 'Rodrigues', 'Nascimento', 'Lima', 'Araújo', 'Fernandes', 'Carvalho', 'Gomes', 'Martins', 'Rocha', 'Ribeiro'];
 
-  function fakeClient(i) {
-    const name = pick(firstNames) + ' ' + pick(lastNames);
+  function makeFakeClient() {
+    const stamp = Date.now().toString(36) + randInt(1296).toString(36);
     return {
-      id: 'demo-client-fake-' + i,
-      name,
-      email: 'demo.cliente' + (i + 1) + '@repairgirls.app',
+      id: 'demo-client-bot-' + stamp,
+      name: pick(firstNames) + ' ' + pick(lastNames),
+      email: 'demo.cliente' + randInt(90000) + randInt(90000) + '@repairgirls.app',
       password: 'demo123',
       phone: randomPhone(),
       cpf: randomCPF(),
@@ -63,13 +60,15 @@
       lng: -46.5383 + (randInt(100) - 50) / 5000,
       photo: '',
       role: 'client',
-      createdAt: now
+      createdAt: new Date().toISOString()
     };
   }
 
-  const fakeClients = [];
-  for (let i = 0; i < 8; i++) fakeClients.push(fakeClient(i));
+  window.RGDemoUtils = { randInt, pick, randomCPF, randomPhone, makeFakeClient };
 
+  if (localStorage.getItem(SEEDED_KEY)) return;
+
+  // ===== Seed inicial =====
   const demoClient = {
     id: 'demo-client-1',
     name: 'Cliente Demo',
@@ -143,6 +142,9 @@
     }
   };
 
+  const fakeClients = [];
+  for (let i = 0; i < 8; i++) fakeClients.push(makeFakeClient());
+
   const seedUsers = [demoClient, pro1, pro2, ...fakeClients];
 
   // ===== Migração: atualiza usuários existentes sem apagar nada =====
@@ -159,7 +161,11 @@
     seedUsers.forEach(su => {
       const idx = users.findIndex(u => u.email === su.email);
       if (idx === -1) {
-        users.push(su);
+        // clientes fake antigos (demo-client-fake-N) não atrapalham;
+        // só garante que os 3 usuários principais existam
+        if (su.id === 'demo-client-1' || su.id === 'demo-pro-1' || su.id === 'demo-pro-2') {
+          users.push(su);
+        }
       } else {
         const existing = users[idx];
         if (!existing.phone && su.phone) existing.phone = su.phone;

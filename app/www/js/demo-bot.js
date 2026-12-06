@@ -12,6 +12,7 @@
 const RGDemoBot = (() => {
   const LAST_KEY = 'rg_demo_bot_last';
   const MIN_OPEN = 4;
+  const MIN_CLIENTS = 14;
   const MAX_TOTAL = 80;
   const THROTTLE_MS = 20 * 1000;
   const MIN_TICK = 30 * 1000;
@@ -129,6 +130,24 @@ const RGDemoBot = (() => {
     } finally {
       if (prev == null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, prev);
     }
+  }
+
+  // ===== Perfis de clientes gerados pelo bot =====
+  function ensureBotClients() {
+    if (!window.RGDemoUtils || !RGDemoUtils.makeFakeClient) return;
+    const users = RGStore.read('rg_users');
+    const emails = new Set(users.map(u => u.email));
+    let count = users.filter(u => u.role === 'client').length;
+    let guard = 0;
+    while (count < MIN_CLIENTS && guard < 30) {
+      guard++;
+      const c = RGDemoUtils.makeFakeClient();
+      if (emails.has(c.email)) continue;
+      emails.add(c.email);
+      users.push(c);
+      count++;
+    }
+    RGStore.write('rg_users', users);
   }
 
   // ===== 1. Criação de demandas aleatórias =====
@@ -280,18 +299,20 @@ const RGDemoBot = (() => {
     if (toRemove.size) RGStore.saveCollection('bookings', all.filter(d => !toRemove.has(d.id)));
   }
 
-  function tick() {
+  function tick(force) {
     if (!isDemoMode()) return;
     const last = parseInt(localStorage.getItem(LAST_KEY) || '0', 10);
     const nowTs = Date.now();
-    if (nowTs - last < THROTTLE_MS) return;
+    if (!force && nowTs - last < THROTTLE_MS) return;
     localStorage.setItem(LAST_KEY, String(nowTs));
 
+    ensureBotClients();
     ensureOpenDemands();
+    trimOld();
+    if (force) return;
     // 1 a 2 ações do ciclo de vida por ciclo, para a simulação parecer natural
     const actions = 1 + rand(2);
     for (let i = 0; i < actions; i++) lifecycleAction();
-    trimOld();
   }
 
   function scheduleNext() {
