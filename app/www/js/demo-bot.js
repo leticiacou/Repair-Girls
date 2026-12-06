@@ -1,17 +1,16 @@
 /**
- * DemoBot — simulação automática de demandas para apresentação do app.
- * Só roda no modo demo (localStorage); com Supabase ligado, quem cuida
- * disso é a Edge Function demand-bot.
+ * DemoBot — simula clientes para a apresentação do app.
  *
- * O que ele faz a cada ciclo (intervalo aleatório):
- *  1. Cria demandas novas para manter a fila da profissional cheia;
- *  2. Profissionais aleatórias propõem preço, aceitam ou recusam;
- *  3. Clientes aleatórias aceitam ou recusam propostas;
- *  4. Serviços aceitos são concluídos e avaliados com estrelas.
+ * Fluxo automático (roda sozinho, sem ninguém operando):
+ *  1. Para CADA profissional cadastrada, o bot mantém propostas de
+ *     serviço abertas — sempre da categoria/área dela;
+ *  2. A profissional ajusta o valor e envia a contraproposta;
+ *  3. ~5s depois, o bot-cliente aceita automaticamente → status "aceita";
+ *  4. O serviço é concluído e o bot-cliente avalia com estrelas.
  */
 const RGDemoBot = (() => {
   const LAST_KEY = 'rg_demo_bot_last';
-  const MIN_PER_PRO = 6;
+  const MIN_PER_PRO = 3;
   const MIN_CLIENTS = 14;
   const MAX_TOTAL = 80;
   const THROTTLE_MS = 20 * 1000;
@@ -141,7 +140,7 @@ const RGDemoBot = (() => {
     RGStore.write('rg_users', users);
   }
 
-  // ===== 1. Criação de demandas aleatórias =====
+  // ===== 1. Propostas do bot-cliente (só da categoria da profissional) =====
   function pickClient() {
     const clients = clientUsers();
     if (!clients.length) return null;
@@ -150,22 +149,36 @@ const RGDemoBot = (() => {
     return pick(clients);
   }
 
-  // Demandas fake para simulação — não dependem de compatibilidade,
-  // qualquer profissional vê todas (flag demo ignora o matching).
-  function makeDemand() {
+  function proServiceList(pro) {
+    const p = pro.professional || {};
+    const list = (p.services && p.services.length ? p.services : [p.specialty]).filter(Boolean);
+    return list.length ? list : services();
+  }
+
+  function proAreas(pro) {
+    const p = pro.professional || {};
+    if (p.neighborhoods && p.neighborhoods.length) return p.neighborhoods;
+    const parts = (p.serviceArea || pro.location || '')
+      .split(/[—\-–,;]/).map(s => s.trim()).filter(Boolean);
+    return parts.length ? parts : NEIGHBORHOODS;
+  }
+
+  // Gera UMA proposta para UMA profissional — sempre da categoria dela.
+  function makeDemandFor(pro) {
     const client = pickClient();
-    if (!client) return null;
-    const service = pick(services());
-    const neighborhood = pick(NEIGHBORHOODS);
+    if (!client || !pro) return null;
+    const service = pick(proServiceList(pro));
+    const neighborhood = pick(proAreas(pro));
     const street = pick(STREETS);
     const date = new Date(Date.now() + (1 + rand(5)) * 86400000);
+    const city = pro.location || 'Santo André, SP';
     return {
       userId: client.id,
       service,
       date: date.toISOString().split('T')[0],
       time: pick(TIMES),
       neighborhood,
-      address: `${street}, ${50 + rand(950)} — ${neighborhood}, Santo André, SP`,
+      address: `${street}, ${50 + rand(950)} — ${neighborhood}, ${city}`,
       description: pick(DESCRIPTIONS[service] || DESCRIPTIONS['Reparos Gerais']),
       payment: 'pix',
       suggestedPrice: suggestedPrice(service),
@@ -173,24 +186,37 @@ const RGDemoBot = (() => {
     };
   }
 
-  function demoOpenCount() {
-    return RGDemands.getAll().filter(d => d.status === 'open' && d.demo).length;
+  function makeDemand() {
+    const pros = professionals();
+    if (!pros.length) return null;
+    return makeDemandFor(pick(pros));
   }
 
+  function matchingOpenCount(pro) {
+    return RGDemands.getAll().filter(d =>
+      d.demo && d.status === 'open' && RGDemands.matchesProfessional(d, pro)
+    ).length;
+  }
+
+  // Mantém pelo menos MIN_PER_PRO propostas abertas para CADA profissional.
   function ensureOpenDemands() {
     let created = 0;
-    while (demoOpenCount() < MIN_PER_PRO && created < MIN_PER_PRO) {
-      const data = makeDemand();
-      if (!data) break;
-      RGDemands.create(data);
-      created++;
-    }
+    professionals().forEach(pro => {
+      let guard = 0;
+      while (matchingOpenCount(pro) < MIN_PER_PRO && guard < MIN_PER_PRO && created < 20) {
+        guard++;
+        created++;
+        const data = makeDemandFor(pro);
+        if (!data) break;
+        RGDemands.create(data);
+      }
+    });
     return created;
   }
 
   // ===== 2. Ações do ciclo de vida =====
   function matchingPros(demand) {
-    return professionals().filter(p => demand.demo || RGDemands.matchesProfessional(demand, p));
+    return professionals().filter(p => RGDemands.matchesProfessional(demand, p));
   }
 
   function actAsProfessional(demand) {
@@ -214,12 +240,14 @@ const RGDemoBot = (() => {
   function actAsClient(demand) {
     const client = userById(demand.userId);
     if (!client) return false;
-    // Demandas de clientes reais (não-bot) não são respondidas nem
-    // avaliadas pelo bot — a própria cliente faz isso no painel dela.
+    // O bot só age em demandas fake (demo). Demandas de clientes reais
+    // ficam para a própria cliente responder no painel dela.
+    if (!demand.demo) return false;
     const isBotClient = (client.id || '').startsWith('demo-client');
     return withClientSession(client, () => {
       if (demand.status === 'proposed' && demand.proposedBy && isBotClient) {
-        return !!RGDemands.clientRespond(demand.id, chance(0.65)).ok;
+        // Bot-cliente aceita a contraproposta automaticamente
+        return !!RGDemands.clientRespond(demand.id, true).ok;
       }
       if (demand.status === 'accepted' && isBotClient) {
         const proId = demand.acceptedBy || demand.proposedBy;
@@ -235,7 +263,8 @@ const RGDemoBot = (() => {
   }
 
   function lifecycleAction() {
-    const all = RGDemands.getAll();
+    // O bot só movimenta as demandas fake dele — nunca as reais.
+    const all = RGDemands.getAll().filter(d => d.demo);
     // Prioridade: concluir e avaliar o que já está encaminhado
     const completable = all.filter(d => d.status === 'accepted');
     const reviewable = all.filter(d => d.status === 'completed' && !d.review);
@@ -312,6 +341,13 @@ const RGDemoBot = (() => {
     for (let i = 0; i < actions; i++) lifecycleAction();
   }
 
+  // Aceite rápido: o bot-cliente aprova a contraproposta da profissional
+  // ~5s depois que ela envia o novo valor — o ciclo fecha sozinho.
+  function fastAcceptTick() {
+    const pending = RGDemands.getAll().find(d => d.demo && d.status === 'proposed' && d.proposedBy);
+    if (pending) actAsClient(pending);
+  }
+
   function scheduleNext() {
     setTimeout(() => {
       tick();
@@ -325,10 +361,11 @@ const RGDemoBot = (() => {
     if (!window.__rgDemoBotTimer) {
       window.__rgDemoBotTimer = true;
       scheduleNext();
+      setInterval(fastAcceptTick, 5000);
     }
   }
 
   document.addEventListener('DOMContentLoaded', start);
 
-  return { tick, makeDemand, start };
+  return { tick, makeDemand, makeDemandFor, start };
 })();
