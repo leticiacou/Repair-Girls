@@ -11,6 +11,7 @@ const ProBot = (() => {
     return pros.filter(p => {
       if ((demand.declinedBy || []).includes(p.userId || p.id)) return false;
       if (demand.proposedBy === (p.userId || p.id) || demand.acceptedBy === (p.userId || p.id)) return false;
+      if (demand.demo) return true;
       return RGDemands.matchesProfessional(demand, p);
     });
   }

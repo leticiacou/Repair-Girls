@@ -11,7 +11,7 @@
  */
 const RGDemoBot = (() => {
   const LAST_KEY = 'rg_demo_bot_last';
-  const MIN_PER_PRO = 3;
+  const MIN_PER_PRO = 6;
   const MIN_CLIENTS = 14;
   const MAX_TOTAL = 80;
   const THROTTLE_MS = 20 * 1000;
@@ -148,73 +148,47 @@ const RGDemoBot = (() => {
     return pick(clients);
   }
 
-  function proServiceList(pro) {
-    const p = pro.professional || {};
-    const list = (p.services && p.services.length ? p.services : [p.specialty]).filter(Boolean);
-    return list.length ? list : services();
-  }
-
-  function proAreas(pro) {
-    const p = pro.professional || {};
-    if (p.neighborhoods && p.neighborhoods.length) return p.neighborhoods;
-    const parts = (p.serviceArea || pro.location || '')
-      .split(/[—\-–,;]/).map(s => s.trim()).filter(Boolean);
-    return parts.length ? parts : NEIGHBORHOODS;
-  }
-
-  function makeDemandFor(pro) {
+  // Demandas fake para simulação — não dependem de compatibilidade,
+  // qualquer profissional vê todas (flag demo ignora o matching).
+  function makeDemand() {
     const client = pickClient();
-    if (!client || !pro) return null;
-    const service = pick(proServiceList(pro));
-    const neighborhood = pick(proAreas(pro));
+    if (!client) return null;
+    const service = pick(services());
+    const neighborhood = pick(NEIGHBORHOODS);
     const street = pick(STREETS);
     const date = new Date(Date.now() + (1 + rand(5)) * 86400000);
-    const city = pro.location || 'Santo André, SP';
     return {
       userId: client.id,
       service,
       date: date.toISOString().split('T')[0],
       time: pick(TIMES),
       neighborhood,
-      address: `${street}, ${50 + rand(950)} — ${neighborhood}, ${city}`,
+      address: `${street}, ${50 + rand(950)} — ${neighborhood}, Santo André, SP`,
       description: pick(DESCRIPTIONS[service] || DESCRIPTIONS['Reparos Gerais']),
       payment: 'pix',
-      suggestedPrice: suggestedPrice(service)
+      suggestedPrice: suggestedPrice(service),
+      demo: true
     };
   }
 
-  function makeDemand() {
-    const pros = professionals();
-    if (!pros.length) return null;
-    return makeDemandFor(pick(pros));
-  }
-
-  function matchingOpenCount(pro) {
-    return RGDemands.getAll().filter(d =>
-      d.status === 'open' &&
-      !(d.declinedBy || []).includes(pro.id) &&
-      RGDemands.matchesProfessional(d, pro)
-    ).length;
+  function demoOpenCount() {
+    return RGDemands.getAll().filter(d => d.status === 'open' && d.demo).length;
   }
 
   function ensureOpenDemands() {
     let created = 0;
-    professionals().forEach(pro => {
-      let guard = 0;
-      while (matchingOpenCount(pro) < MIN_PER_PRO && guard < MIN_PER_PRO && created < 15) {
-        guard++;
-        created++;
-        const data = makeDemandFor(pro);
-        if (!data) break;
-        RGDemands.create(data);
-      }
-    });
+    while (demoOpenCount() < MIN_PER_PRO && created < MIN_PER_PRO) {
+      const data = makeDemand();
+      if (!data) break;
+      RGDemands.create(data);
+      created++;
+    }
     return created;
   }
 
   // ===== 2. Ações do ciclo de vida =====
   function matchingPros(demand) {
-    return professionals().filter(p => RGDemands.matchesProfessional(demand, p));
+    return professionals().filter(p => demand.demo || RGDemands.matchesProfessional(demand, p));
   }
 
   function actAsProfessional(demand) {
@@ -347,5 +321,5 @@ const RGDemoBot = (() => {
 
   document.addEventListener('DOMContentLoaded', start);
 
-  return { tick, makeDemand, makeDemandFor, start };
+  return { tick, makeDemand, start };
 })();

@@ -41,6 +41,7 @@ const RGDemands = (() => {
       acceptedBy: d.acceptedBy || null,
       declinedBy: Array.isArray(d.declinedBy) ? d.declinedBy : [],
       status: d.status || 'open',
+      demo: !!d.demo,
       professional: d.professional || '',
       professionalId: d.professionalId || null,
       review: d.review || null,
@@ -87,7 +88,7 @@ const RGDemands = (() => {
       if (d.acceptedBy === proUserId || d.proposedBy === proUserId) return true;
       if (d.declinedBy.includes(proUserId)) return false;
       if (d.status === 'proposed' && d.proposedBy && d.proposedBy !== proUserId) return false;
-      return ['open', 'proposed'].includes(d.status) && matchesProfessional(d, pro);
+      return ['open', 'proposed'].includes(d.status) && (d.demo || matchesProfessional(d, pro));
     });
   }
 
@@ -136,7 +137,7 @@ const RGDemands = (() => {
     if (!['open', 'proposed'].includes(demand.status)) return { ok: false, error: 'Esta demanda não aceita mais propostas.' };
     if (demand.acceptedBy) return { ok: false, error: 'Demanda já aceita por outra profissional.' };
     if (demand.proposedBy && demand.proposedBy !== proUserId) return { ok: false, error: 'Esta demanda já está em negociação com outra profissional.' };
-    if (!matchesProfessional(demand, pro) && demand.proposedBy !== proUserId && demand.acceptedBy !== proUserId) {
+    if (!demand.demo && !matchesProfessional(demand, pro) && demand.proposedBy !== proUserId && demand.acceptedBy !== proUserId) {
       return { ok: false, error: 'Esta demanda não é compatível com sua área de atuação/atendimento.' };
     }
     const value = parseFloat(String(price).replace(/[^\d.,]/g, '').replace(',', '.'));
