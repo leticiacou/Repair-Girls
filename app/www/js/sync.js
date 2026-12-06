@@ -33,6 +33,23 @@ const RGSync = (() => {
     };
   }
 
+  // Une duas listas de objetos por id, ficando com a versão mais recente
+  // de cada item — evita que um pull remoto apague dados que só existem
+  // localmente (o que causava "Demanda não encontrada" na tela).
+  function mergeById(localArr, remoteArr) {
+    if (!Array.isArray(localArr) || !Array.isArray(remoteArr)) return remoteArr;
+    const map = new Map();
+    const keyOf = (x) => (x && x.id != null ? 'id:' + x.id : 'j:' + JSON.stringify(x));
+    const tsOf = (x) => Date.parse((x && (x.updatedAt || x.updated_at || x.createdAt || x.created_at)) || 0) || 0;
+    localArr.forEach(x => map.set(keyOf(x), x));
+    remoteArr.forEach(x => {
+      const k = keyOf(x);
+      const prev = map.get(k);
+      if (!prev || tsOf(x) >= tsOf(prev)) map.set(k, x);
+    });
+    return Array.from(map.values());
+  }
+
   async function pull() {
     if (!enabled()) return;
     try {
@@ -43,9 +60,12 @@ const RGSync = (() => {
       rows.forEach(r => {
         if (!KEYS.includes(r.key) || r.value === undefined) return;
         const marker = localStorage.getItem(MARK(r.key)) || '';
-        // remoto mais novo que o último ponto sincronizado → aplica
+        // remoto mais novo que o último ponto sincronizado → mescla no local
         if (r.updated_at > marker) {
-          localStorage.setItem(r.key, JSON.stringify(r.value));
+          let localVal = null;
+          try { localVal = JSON.parse(localStorage.getItem(r.key) || 'null'); } catch { localVal = null; }
+          const merged = mergeById(localVal, r.value);
+          localStorage.setItem(r.key, JSON.stringify(merged));
           localStorage.setItem(MARK(r.key), r.updated_at);
         }
       });
@@ -97,6 +117,8 @@ const RGSync = (() => {
         // envia o estado local para popular o banco na primeira vez
         KEYS.forEach(k => { if (localStorage.getItem(k) != null) push(k); });
       });
+      // sincroniza periodicamente para dois aparelhos verem as mesmas demandas
+      setInterval(pull, 15000);
     });
   }
 
