@@ -243,6 +243,7 @@
           <div class="pro-stat"><div class="num">${esc((p.serviceArea || user.location || '').split('—')[0].trim() || '—')}</div><div class="lbl">base</div></div>
         </div>
         ${p.availability ? `<p class="pro-zone-line">🕒 ${esc(p.availability)}</p>` : ''}
+        ${p.pixKey ? `<p class="pro-zone-line">💠 Chave PIX: <strong>${esc(p.pixKey)}</strong></p>` : ''}
         <div class="pro-feedback"><h3>Feedbacks das clientes</h3>${(p.feedbacks || []).map(feedbackItem).join('') || '<p class="pro-none">Ainda sem avaliações.</p>'}</div>`;
     }
 
@@ -254,6 +255,7 @@
     setVal('proNeighborhoods', (p.neighborhoods || []).join(', '));
     setVal('proExperience', p.experienceYears);
     setVal('proAvailability', p.availability);
+    setVal('proPixKey', p.pixKey);
 
     const specSelect = document.getElementById('proSpecialty');
     if (specSelect && !specSelect.options.length) {
@@ -311,7 +313,8 @@
           serviceArea: document.getElementById('proServiceArea').value,
           neighborhoods: document.getElementById('proNeighborhoods').value.split(',').map(s => s.trim()).filter(Boolean),
           experienceYears: document.getElementById('proExperience').value,
-          availability: document.getElementById('proAvailability').value
+          availability: document.getElementById('proAvailability').value,
+          pixKey: document.getElementById('proPixKey').value.trim()
         }
       });
       showToast(res.ok ? 'Perfil atualizado!' : res.error);

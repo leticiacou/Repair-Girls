@@ -30,7 +30,8 @@ const Auth = (() => {
       rating: p.rating != null ? parseFloat(p.rating) || 0 : 0,
       reviewCount: p.reviewCount != null ? parseInt(p.reviewCount, 10) || 0 : 0,
       feedbacks: Array.isArray(p.feedbacks) ? p.feedbacks : [],
-      availability: p.availability || ''
+      availability: p.availability || '',
+      pixKey: p.pixKey || ''
     };
   }
 
@@ -40,6 +41,7 @@ const Auth = (() => {
       name: user.name,
       email: user.email,
       phone: user.phone || '',
+      cpf: user.cpf || '',
       location: user.location || '',
       photo: user.photo || '',
       lat: user.lat != null ? user.lat : null,
@@ -87,6 +89,7 @@ const Auth = (() => {
         neighborhoods,
         experienceYears: extra.experienceYears,
         availability: extra.availability || '',
+        pixKey: (extra.pixKey || '').trim(),
         rating: 5.0,
         reviewCount: 0,
         servicesDone: 0,

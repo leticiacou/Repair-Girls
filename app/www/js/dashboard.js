@@ -79,6 +79,13 @@
       ? `<p>⭐ ${'★'.repeat(d.review.rating)}${'☆'.repeat(5 - d.review.rating)} — ${esc(d.review.comment)}</p>`
       : '';
 
+    const proId = d.professionalId || d.acceptedBy || d.proposedBy;
+    const proUser = proId ? Auth.getProfessionalById(proId) : null;
+    const pixKey = proUser && proUser.professional ? proUser.professional.pixKey : '';
+    const payLine = ['accepted', 'completed'].includes(d.status)
+      ? `<p>💠 Pagamento simulado — Chave PIX${pixKey ? `: <strong>${esc(pixKey)}</strong>` : ' a combinar com a profissional'} · Valor: <strong>${RGDemands.formatMoney(d.proposedPrice || d.suggestedPrice)}</strong></p>`
+      : '';
+
     return `
       <div class="booking-card">
         <div class="booking-info">
@@ -88,6 +95,7 @@
           <p>${esc(d.description || 'Sem descrição adicional.')}</p>
           <p>💰 Sugerido: <strong>${priceRange(d.service)}</strong>${d.proposedPrice ? ` · Proposta: <strong>${RGDemands.formatMoney(d.proposedPrice)}</strong>` : ''}</p>
           ${proposalLine}
+          ${payLine}
           ${reviewLine}
         </div>
         <div style="display:flex;align-items:flex-start;gap:0.8rem;flex-wrap:wrap;">
@@ -281,6 +289,7 @@
     setAvatar($('#profileAvatar'), user.photo, user.name);
     const displayName = $('#profileDisplayName'); if (displayName) displayName.textContent = user.name;
     const displayEmail = $('#profileDisplayEmail'); if (displayEmail) displayEmail.textContent = user.email;
+    const displayDoc = $('#profileDisplayDoc'); if (displayDoc) displayDoc.textContent = user.cpf ? 'CPF: ' + user.cpf : '';
     const memberSince = $('#profileMemberSince');
     if (memberSince && user.createdAt) memberSince.textContent = 'Cliente desde ' + new Date(user.createdAt).toLocaleDateString('pt-BR');
   }
