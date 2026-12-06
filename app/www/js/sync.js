@@ -10,6 +10,18 @@
  *  - A cada escrita local: envia a coleção atualizada em background;
  *  - Se o Supabase estiver fora, o app continua 100% local.
  */
+// Reset de fábrica: abra qualquer página com ?reset=1 na URL para
+// apagar TODOS os dados locais do app e recarregar limpo.
+// Ex.: http://localhost:8081/index.html?reset=1
+try {
+  if (new URLSearchParams(window.location.search).has('reset')) {
+    localStorage.clear();
+    const url = new URL(window.location.href);
+    url.searchParams.delete('reset');
+    window.location.replace(url.toString());
+  }
+} catch (e) { /* ignore */ }
+
 const RGSync = (() => {
   const KEYS = ['rg_users', 'rg_bookings', 'rg_notifications', 'rg_course_purchases'];
   const MARK = (k) => 'rg_sync_' + k;
@@ -38,16 +50,41 @@ const RGSync = (() => {
   // localmente (o que causava "Demanda não encontrada" na tela).
   function mergeById(localArr, remoteArr) {
     if (!Array.isArray(localArr) || !Array.isArray(remoteArr)) return remoteArr;
-    const map = new Map();
-    const keyOf = (x) => (x && x.id != null ? 'id:' + x.id : 'j:' + JSON.stringify(x));
     const tsOf = (x) => Date.parse((x && (x.updatedAt || x.updated_at || x.createdAt || x.created_at)) || 0) || 0;
-    localArr.forEach(x => map.set(keyOf(x), x));
-    remoteArr.forEach(x => {
-      const k = keyOf(x);
-      const prev = map.get(k);
-      if (!prev || tsOf(x) >= tsOf(prev)) map.set(k, x);
+    // Itens antigos podem não ter id: casa por conteúdo ignorando campos
+    // voláteis, para não duplicar quando um lado ganhou id e o outro não.
+    const VOLATILE = ['id', 'updatedAt', 'updated_at', 'createdAt', 'created_at'];
+    const sigOf = (x) => {
+      if (!x || typeof x !== 'object') return '';
+      const c = {};
+      Object.keys(x).sort().forEach(k => { if (!VOLATILE.includes(k)) c[k] = x[k]; });
+      return JSON.stringify(c);
+    };
+    const byId = new Map();
+    const bySig = new Map();
+    remoteArr.forEach(r => {
+      if (r && r.id != null) byId.set('id:' + r.id, r);
+      const s = sigOf(r);
+      if (s && !bySig.has(s)) bySig.set(s, r);
     });
-    return Array.from(map.values());
+    const used = new Set();
+    const out = [];
+    localArr.forEach(l => {
+      let match = null;
+      if (l && l.id != null && byId.has('id:' + l.id)) match = byId.get('id:' + l.id);
+      if (!match) {
+        const s = sigOf(l);
+        if (s && bySig.has(s)) match = bySig.get(s);
+      }
+      if (match) {
+        used.add(match);
+        out.push(tsOf(l) >= tsOf(match) ? l : match);
+      } else {
+        out.push(l);
+      }
+    });
+    remoteArr.forEach(r => { if (!used.has(r)) out.push(r); });
+    return out;
   }
 
   async function pull() {

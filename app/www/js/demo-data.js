@@ -66,6 +66,10 @@
 
   window.RGDemoUtils = { randInt, pick, randomCPF, randomPhone, makeFakeClient };
 
+  // DESATIVADO: seed de contas/demo e clientes fake removido — o app
+  // funciona de forma orgânica, cada usuário se cadastra de verdade.
+  return;
+
   if (localStorage.getItem(SEEDED_KEY)) return;
 
   // ===== Seed inicial =====
