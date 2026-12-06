@@ -271,23 +271,27 @@ const RGDemoBot = (() => {
   }
 
   function trimOld() {
+    // Só remove demandas fake do bot — demandas reais nunca são apagadas.
     const all = RGDemands.getAll();
-    if (all.length <= MAX_TOTAL) return;
+    const demoItems = all.filter(d => d.demo);
+    if (demoItems.length <= MAX_TOTAL) return;
     const terminal = ['completed', 'rejected', 'cancelled', 'expired'];
-    const removable = all
+    const removable = demoItems
       .filter(d => terminal.includes(d.status))
       .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
-    let excess = all.length - MAX_TOTAL;
+    let excess = demoItems.length - MAX_TOTAL;
     const toRemove = new Set();
     removable.forEach(d => {
       if (excess > 0) { toRemove.add(d.id); excess--; }
     });
     if (excess > 0) {
-      all.filter(d => d.status === 'open')
+      demoItems.filter(d => d.status === 'open')
         .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
         .forEach(d => { if (excess > 0) { toRemove.add(d.id); excess--; } });
     }
-    if (toRemove.size) RGStore.saveCollection('bookings', all.filter(d => !toRemove.has(d.id)));
+    if (toRemove.size) {
+      RGStore.saveCollection('bookings', all.filter(d => !toRemove.has(d.id)));
+    }
   }
 
   function tick(force) {
