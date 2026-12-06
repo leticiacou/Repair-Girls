@@ -101,9 +101,17 @@
 
     let actions = '';
     if (canAct) {
+      const currentPrice = d.proposedPrice != null ? d.proposedPrice : d.suggestedPrice;
       actions = `
+        <div class="demand-price-row">
+          <label class="demand-price-label" for="price-${d.id}">Seu valor (R$)</label>
+          <div class="demand-price-inputs">
+            <input type="number" id="price-${d.id}" class="demand-price-input" min="1" step="0.01" value="${currentPrice != null ? currentPrice : ''}" />
+            <button class="btn btn-primary btn-sm" data-action="propose" data-id="${d.id}">Enviar proposta</button>
+          </div>
+          <small class="form-note">Edite o valor e envie — a cliente recebe a proposta na hora.</small>
+        </div>
         <div class="demand-actions">
-          <button class="btn btn-primary btn-sm" data-action="propose" data-id="${d.id}">Enviar contraproposta</button>
           <button class="btn btn-outline btn-sm" data-action="accept" data-id="${d.id}">Aceitar por ${RGDemands.formatMoney(d.suggestedPrice)}</button>
           <button class="btn btn-logout btn-sm" data-action="decline" data-id="${d.id}">Recusar</button>
         </div>`;
@@ -151,10 +159,12 @@
     if (!user || !id) return;
 
     if (action === 'propose') {
-      const demand = RGDemands.getById(id);
-      const suggested = demand ? parseFloat(String(demand.suggestedPrice).replace(/[^\d.,]/g, '').replace(',', '.')) : '';
-      const price = prompt('Informe o valor da sua contraproposta (R$):', suggested || '');
-      if (price == null) return;
+      const priceInput = document.getElementById('price-' + id);
+      const price = priceInput ? priceInput.value : '';
+      if (price === '' || price == null) {
+        showToast('Digite o valor da proposta.');
+        return;
+      }
       const res = RGDemands.propose(id, user.id, price);
       showToast(res.ok ? 'Contraproposta enviada para a cliente.' : res.error);
     } else if (action === 'accept') {

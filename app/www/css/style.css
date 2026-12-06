@@ -1607,6 +1607,34 @@ img {
   gap: 0.8rem;
   align-items: flex-start;
 }
+.demand-price-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.demand-price-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-light);
+}
+.demand-price-inputs {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.demand-price-input {
+  width: 120px;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid #e5b8cf;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-family: inherit;
+}
+.demand-price-input:focus {
+  outline: none;
+  border-color: var(--pink);
+}
 
 .course-card {
   text-align: left;
