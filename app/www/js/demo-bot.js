@@ -212,15 +212,18 @@ const RGDemoBot = (() => {
   function actAsClient(demand) {
     const client = userById(demand.userId);
     if (!client) return false;
+    // Demandas de clientes reais (não-bot) não são respondidas nem
+    // avaliadas pelo bot — a própria cliente faz isso no painel dela.
+    const isBotClient = (client.id || '').startsWith('demo-client');
     return withClientSession(client, () => {
-      if (demand.status === 'proposed' && demand.proposedBy) {
+      if (demand.status === 'proposed' && demand.proposedBy && isBotClient) {
         return !!RGDemands.clientRespond(demand.id, chance(0.65)).ok;
       }
-      if (demand.status === 'accepted') {
+      if (demand.status === 'accepted' && isBotClient) {
         const proId = demand.acceptedBy || demand.proposedBy;
         if (proId) return !!RGDemands.complete(demand.id, proId).ok;
       }
-      if (demand.status === 'completed' && !demand.review) {
+      if (demand.status === 'completed' && !demand.review && isBotClient) {
         const rating = 4 + rand(2);
         const comment = pick(REVIEW_COMMENTS);
         return !!RGDemands.review(demand.id, rating, comment).ok;

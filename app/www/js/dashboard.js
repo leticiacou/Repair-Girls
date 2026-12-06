@@ -75,6 +75,10 @@
       ? `<p>🤝 Proposta de <strong>${esc(d.proposedByName)}</strong>: <strong>${RGDemands.formatMoney(d.proposedPrice)}</strong> (sugerido ${RGDemands.formatMoney(d.suggestedPrice)})</p>`
       : '';
 
+    const acceptedLine = ['accepted', 'completed'].includes(d.status) && d.professional
+      ? `<p>🤝 <strong>${esc(d.professional)}</strong> aceitou por <strong>${RGDemands.formatMoney(d.proposedPrice || d.suggestedPrice)}</strong></p>`
+      : '';
+
     const reviewLine = d.review
       ? `<p>⭐ ${'★'.repeat(d.review.rating)}${'☆'.repeat(5 - d.review.rating)} — ${esc(d.review.comment)}</p>`
       : '';
@@ -95,6 +99,7 @@
           <p>${esc(d.description || 'Sem descrição adicional.')}</p>
           <p>💰 Sugerido: <strong>${priceRange(d.service)}</strong>${d.proposedPrice ? ` · Proposta: <strong>${RGDemands.formatMoney(d.proposedPrice)}</strong>` : ''}</p>
           ${proposalLine}
+          ${acceptedLine}
           ${payLine}
           ${reviewLine}
         </div>
@@ -168,6 +173,46 @@
     });
   }
 
+  // ===== Simulação: profissional aceita o pedido automaticamente =====
+  function simulateAcceptance(demandId) {
+    const demand = RGDemands.getById(demandId);
+    if (!demand || demand.status !== 'open') return null;
+    const pros = Auth.getProfessionalAccounts();
+    if (!pros.length) return null;
+    const pro = pros.find(p => RGDemands.matchesProfessional(demand, p))
+      || pros[Math.floor(Math.random() * pros.length)];
+    const price = parseFloat(demand.suggestedPrice) || parseFloat(demand.proposedPrice) || null;
+
+    const updated = RGDemands.save({
+      ...demand,
+      status: 'accepted',
+      proposedPrice: price != null ? price : demand.proposedPrice,
+      proposedBy: pro.id,
+      proposedByName: pro.name,
+      acceptedBy: pro.id,
+      professionalId: pro.id,
+      professional: pro.name,
+      respondedAt: RGStore.nowISO()
+    });
+
+    RGStore.createNotification(
+      pro.id,
+      'Nova demanda aceita',
+      `${demand.service} em ${demand.neighborhood || 'sua região'} — serviço confirmado com a cliente.`,
+      demand.id,
+      'painel-profissional.html'
+    );
+    RGStore.createNotification(
+      demand.userId,
+      'Profissional encontrada!',
+      `${pro.name} aceitou seu pedido de "${demand.service}". Veja os detalhes e a chave PIX no painel.`,
+      demand.id,
+      'painel.html'
+    );
+    showToast(`${pro.name} aceitou seu pedido!`);
+    return updated;
+  }
+
   // ===== Novo pedido =====
   function initBookingForm() {
     const form = $('#newBookingForm');
@@ -212,7 +257,17 @@
 
       form.reset();
       if (priceGroup) priceGroup.style.display = 'none';
-      showToast('Pedido criado! O bot já está avisando profissionais compatíveis.');
+      showToast('Pedido criado! Procurando a profissional ideal…');
+
+      // Simulação: uma profissional "aceita" o pedido em até 5 segundos,
+      // igual ao comportamento do site original.
+      const newDemandId = demand.id;
+      const delay = 2500 + Math.random() * 2000;
+      setTimeout(() => {
+        if (window.RG_CONFIG && RG_CONFIG.useSupabase === true) return;
+        simulateAcceptance(newDemandId);
+        renderDashboard();
+      }, delay);
 
       $$('.tab-btn').forEach(b => b.classList.remove('active'));
       $$('.tab-content').forEach(c => c.classList.remove('active'));
