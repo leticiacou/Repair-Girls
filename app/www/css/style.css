@@ -576,6 +576,8 @@ img {
   align-items: center;
   justify-content: center;
   padding: 1rem;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .auth-overlay.show {
@@ -588,6 +590,7 @@ img {
   padding: 2.5rem;
   width: 100%;
   max-width: 420px;
+  margin: auto;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
   position: relative;
   animation: slideUp 0.3s ease;
