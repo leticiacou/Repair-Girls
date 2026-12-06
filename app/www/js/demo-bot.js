@@ -246,8 +246,9 @@ const RGDemoBot = (() => {
     const isBotClient = (client.id || '').startsWith('demo-client');
     return withClientSession(client, () => {
       if (demand.status === 'proposed' && demand.proposedBy && isBotClient) {
-        // Bot-cliente aceita a contraproposta automaticamente
-        return !!RGDemands.clientRespond(demand.id, true).ok;
+        // Bot-cliente responde à contraproposta: aceita na maioria das
+        // vezes, mas também recusa — a profissional vê os dois desfechos.
+        return !!RGDemands.clientRespond(demand.id, chance(0.75)).ok;
       }
       if (demand.status === 'accepted' && isBotClient) {
         const proId = demand.acceptedBy || demand.proposedBy;
