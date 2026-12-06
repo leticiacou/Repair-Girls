@@ -48,6 +48,7 @@
         const target = document.getElementById('tab-' + tab);
         if (target) target.classList.add('active');
         if (tab === 'demands') renderDemands();
+        if (tab === 'accepted') renderAccepted();
         if (tab === 'courses') renderCourses();
         if (tab === 'profile') renderProfile();
         if (tab === 'notifications') renderNotifications();
@@ -74,6 +75,7 @@
     setAvatar($('#proPanelAvatar'), user.photo, user.name);
     renderNotifBadge();
     renderDemands();
+    renderAccepted();
     renderCourses();
     renderProfile();
     renderNotifications();
@@ -144,14 +146,28 @@
     const user = pro();
     const box = $('#demandsList');
     if (!user || !box) return;
-    let list = RGDemands.listForProfessional(user.id);
+    // Aba "Em aberto": demandas disponíveis para propor/negociar —
+    // as já aceitas por ela ficam na aba "Aceitas".
+    let list = RGDemands.listForProfessional(user.id).filter(d => d.acceptedBy !== user.id);
     // Se a fila estiver vazia, pede ao bot para gerar propostas na hora
     if (!list.length && window.RGDemoBot && RGDemoBot.tick) {
       RGDemoBot.tick(true);
-      list = RGDemands.listForProfessional(user.id);
+      list = RGDemands.listForProfessional(user.id).filter(d => d.acceptedBy !== user.id);
     }
     if (!list.length) {
-      box.innerHTML = `<div class="empty-state"><div class="empty-icon">🧰</div><p>Nenhuma demanda compatível no momento.</p></div>`;
+      box.innerHTML = `<div class="empty-state"><div class="empty-icon">🧰</div><p>Nenhuma demanda em aberto no momento.</p></div>`;
+      return;
+    }
+    box.innerHTML = list.map(demandCard).join('');
+  }
+
+  function renderAccepted() {
+    const user = pro();
+    const box = $('#acceptedList');
+    if (!user || !box) return;
+    const list = RGDemands.listForProfessional(user.id).filter(d => d.acceptedBy === user.id);
+    if (!list.length) {
+      box.innerHTML = `<div class="empty-state"><div class="empty-icon">✅</div><p>Nenhuma demanda aceita ainda. Aceite uma proposta na aba "Em aberto".</p></div>`;
       return;
     }
     box.innerHTML = list.map(demandCard).join('');
@@ -375,6 +391,13 @@
     const demandsList = $('#demandsList');
     if (demandsList) {
       demandsList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-action]');
+        if (btn) handleDemandAction(btn);
+      });
+    }
+    const acceptedList = $('#acceptedList');
+    if (acceptedList) {
+      acceptedList.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-action]');
         if (btn) handleDemandAction(btn);
       });
