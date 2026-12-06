@@ -202,11 +202,14 @@
   }
 
   function newDemoDemand() {
-    if (!window.RGDemoBot || !RGDemoBot.makeDemand) {
+    if (!window.RGDemoBot || (!RGDemoBot.makeDemand && !RGDemoBot.makeDemandFor)) {
       showToast('Bot de simulação indisponível.');
       return;
     }
-    const data = RGDemoBot.makeDemand();
+    const user = pro();
+    const accounts = Auth.getProfessionalAccounts();
+    const me = (user && accounts.find(a => a.id === user.id)) || accounts[0] || null;
+    const data = (me && RGDemoBot.makeDemandFor) ? RGDemoBot.makeDemandFor(me) : RGDemoBot.makeDemand();
     if (!data) {
       showToast('Não foi possível gerar a demanda.');
       return;
