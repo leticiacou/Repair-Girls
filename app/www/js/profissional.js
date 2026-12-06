@@ -144,7 +144,12 @@
     const user = pro();
     const box = $('#demandsList');
     if (!user || !box) return;
-    const list = RGDemands.listForProfessional(user.id);
+    let list = RGDemands.listForProfessional(user.id);
+    // Se a fila estiver vazia, pede ao bot para gerar propostas na hora
+    if (!list.length && window.RGDemoBot && RGDemoBot.tick) {
+      RGDemoBot.tick(true);
+      list = RGDemands.listForProfessional(user.id);
+    }
     if (!list.length) {
       box.innerHTML = `<div class="empty-state"><div class="empty-icon">🧰</div><p>Nenhuma demanda compatível no momento.</p></div>`;
       return;

@@ -296,7 +296,7 @@ function enhanceRegisterForm() {
         <label for="regPhotoFile">Foto de perfil</label>
         <input type="file" id="regPhotoFile" accept="image/*" />
         <input type="hidden" id="regPhotoData" />
-        <small class="form-note">Obrigatória para profissionais.</small>
+        <small class="form-note">Opcional — aparece no seu perfil público.</small>
       </div>
       <div class="form-group">
         <label for="regSpecialty">Área de atuação</label>
@@ -336,7 +336,7 @@ function enhanceRegisterForm() {
       const el = document.getElementById(id);
       if (el) el.required = isPro;
     });
-    if (photoInput) photoInput.required = isPro;
+    if (photoInput) photoInput.required = false;
   }
 
   roleInput.addEventListener('change', toggleProFields);

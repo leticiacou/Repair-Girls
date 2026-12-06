@@ -10,7 +10,7 @@
  */
 const RGDemoBot = (() => {
   const LAST_KEY = 'rg_demo_bot_last';
-  const MIN_PER_PRO = 3;
+  const MIN_PER_PRO = 4;
   const MIN_CLIENTS = 14;
   const MAX_TOTAL = 80;
   const THROTTLE_MS = 20 * 1000;
@@ -269,13 +269,11 @@ const RGDemoBot = (() => {
     const completable = all.filter(d => d.status === 'accepted');
     const reviewable = all.filter(d => d.status === 'completed' && !d.review);
     const respondable = all.filter(d => d.status === 'proposed' && d.proposedBy);
-    const open = all.filter(d => d.status === 'open');
 
     const buckets = [
       { list: completable, weight: 3 },
       { list: reviewable, weight: 2 },
-      { list: respondable, weight: 3 },
-      { list: open, weight: 4 }
+      { list: respondable, weight: 3 }
     ].filter(b => b.list.length);
     if (!buckets.length) return false;
 
@@ -291,7 +289,8 @@ const RGDemoBot = (() => {
     const fresh = RGDemands.getById(demand.id);
     if (!fresh) return false;
 
-    if (fresh.status === 'open') return actAsProfessional(fresh);
+    // Demandas abertas ficam na fila para a profissional agir manualmente
+    if (fresh.status === 'open') return false;
     if (fresh.status === 'proposed' && fresh.proposedBy && chance(0.25)) {
       // a mesma profissional atualiza a contraproposta (muda o valor)
       const base = parseFloat(fresh.suggestedPrice) || 100;

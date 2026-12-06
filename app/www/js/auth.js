@@ -70,10 +70,8 @@ const Auth = (() => {
 
     let professional = null;
     if (role === 'professional') {
-      const photo = (extra.photoData || extra.photo || '').trim();
       const specialty = (extra.specialty || '').trim();
       const serviceArea = (extra.serviceArea || extra.location || '').trim();
-      if (!photo) return { ok: false, error: 'A profissional precisa enviar uma foto de perfil.' };
       if (!specialty) return { ok: false, error: 'Escolha a área de atuação da profissional.' };
       if (!serviceArea) return { ok: false, error: 'Informe a área de atendimento (cidade/bairros).' };
 
