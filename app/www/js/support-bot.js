@@ -22,7 +22,7 @@ const SupportBot = (() => {
     '- Pagamento é SIMULADO nesta versão (Pix aparece como chave, mas não há cobrança real).',
     '- Cursos profissionalizantes têm compra simulada (R$ 28 a R$ 80).',
     '- Verificação de identidade ainda é só uma declaração no cadastro.',
-    '- Contas de demonstração: cliente@repairgirls.app / pro@repairgirls.app / pro2@repairgirls.app, senha demo123.',
+    '- Não existem contas de demonstração — cada pessoa cria a própria conta no cadastro.',
     '- Cadastro: a usuária escolhe "Sou cliente" ou "Sou profissional" e declara ser mulher.',
     '- Para agendar: login → painel → aba "Novo pedido". O bot avisa profissionais compatíveis automaticamente.',
     '- Para problemas: oriente a pessoa a descrever o que aconteceu; o sistema registra o reporte automaticamente.',
@@ -70,7 +70,7 @@ const SupportBot = (() => {
       return 'Anotei seu reporte — o time técnico foi avisado. Pode descrever mais um pouco o que aconteceu?';
     }
     if (t.includes('login') || t.includes('conta') || t.includes('entrar') || t.includes('senha')) {
-      return 'Se não conseguir entrar, verifique se o e-mail está correto. Contas demo: cliente@repairgirls.app ou pro@repairgirls.app (senha demo123).';
+      return 'Se não conseguir entrar, verifique se o e-mail está correto e crie uma conta no cadastro caso ainda não tenha uma.';
     }
     if (t.includes('profissional') || t.includes('curso') || t.includes('trabalho')) {
       return 'Profissionais podem se cadastrar escolhendo "Sou profissional" no cadastro. Depois acessam o Painel da Profissional para ver demandas e cursos.';

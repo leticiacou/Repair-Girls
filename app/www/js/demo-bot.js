@@ -75,10 +75,12 @@ const RGDemoBot = (() => {
   ];
 
   // ===== Utilitários =====
-  // O bot roda sempre neste projeto acadêmico — as demandas fake
-  // sincronizam com o Supabase como qualquer outro dado.
+  // DESATIVADO: o bot de simulação foi removido a pedido — o app agora
+  // funciona de forma orgânica, só com dados criados pelos próprios
+  // usuários. Mantido o arquivo para referência, mas tick()/start()
+  // viram no-op.
   function isDemoMode() {
-    return true;
+    return false;
   }
 
   function rand(max) { return Math.floor(Math.random() * max); }
