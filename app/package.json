@@ -1,0 +1,36 @@
+{
+  "name": "repair-girls-app",
+  "version": "1.0.0",
+  "description": "App Repair Girls — clientes e profissionais de reparos domésticos.",
+  "main": "index.js",
+  "scripts": {
+    "start": "npx cap serve",
+    "build": "npm run sync",
+    "sync": "npx cap sync",
+    "android": "npm run sync && npx cap open android",
+    "ios": "npm run sync && npx cap open ios"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/leticiacou/Repair-Girls.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "overrides": {
+    "@capacitor/cli": {
+      "tar": "8.0.5"
+    }
+  },
+  "bugs": {
+    "url": "https://github.com/leticiacou/Repair-Girls/issues"
+  },
+  "homepage": "https://github.com/leticiacou/Repair-Girls#readme",
+  "dependencies": {
+    "@capacitor/android": "8.6.3",
+    "@capacitor/cli": "8.6.3",
+    "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3"
+  }
+}
