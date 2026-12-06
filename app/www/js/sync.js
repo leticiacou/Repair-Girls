@@ -10,6 +10,18 @@
  *  - A cada escrita local: envia a coleção atualizada em background;
  *  - Se o Supabase estiver fora, o app continua 100% local.
  */
+// Reset de fábrica: abra qualquer página com ?reset=1 na URL para
+// apagar TODOS os dados locais do app e recarregar limpo.
+// Ex.: http://localhost:8081/index.html?reset=1
+try {
+  if (new URLSearchParams(window.location.search).has('reset')) {
+    localStorage.clear();
+    const url = new URL(window.location.href);
+    url.searchParams.delete('reset');
+    window.location.replace(url.toString());
+  }
+} catch (e) { /* ignore */ }
+
 const RGSync = (() => {
   const KEYS = ['rg_users', 'rg_bookings', 'rg_notifications', 'rg_course_purchases'];
   const MARK = (k) => 'rg_sync_' + k;
