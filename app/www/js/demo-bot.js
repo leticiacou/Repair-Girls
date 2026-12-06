@@ -1,15 +1,21 @@
 /**
- * DemoBot — gera demandas de demonstração continuamente para que a
- * profissional sempre tenha pedidos novos para avaliar, propor valor,
- * aceitar ou recusar. Só roda no modo demo (localStorage); com Supabase
- * ligado, quem cuida disso é a Edge Function demand-bot.
+ * DemoBot — simulação automática de demandas para apresentação do app.
+ * Só roda no modo demo (localStorage); com Supabase ligado, quem cuida
+ * disso é a Edge Function demand-bot.
+ *
+ * O que ele faz a cada ciclo (intervalo aleatório):
+ *  1. Cria demandas novas para manter a fila da profissional cheia;
+ *  2. Profissionais aleatórias propõem preço, aceitam ou recusam;
+ *  3. Clientes aleatórias aceitam ou recusam propostas;
+ *  4. Serviços aceitos são concluídos e avaliados com estrelas.
  */
 const RGDemoBot = (() => {
   const LAST_KEY = 'rg_demo_bot_last';
-  const MIN_OPEN = 3;
+  const MIN_OPEN = 4;
   const MAX_TOTAL = 80;
-  const TICK_MS = 60 * 1000;
   const THROTTLE_MS = 20 * 1000;
+  const MIN_TICK = 30 * 1000;
+  const MAX_TICK = 90 * 1000;
 
   const NEIGHBORHOODS = ['Centro', 'Campestre', 'Utinga'];
   const STREETS = [
@@ -53,20 +59,23 @@ const RGDemoBot = (() => {
       'Limpeza de calhas e revisão de telhado.'
     ]
   };
+  const REVIEW_COMMENTS = [
+    'Profissional pontual e caprichosa. Super recomendo!',
+    'Resolveu rápido e explicou tudo direitinho.',
+    'Atendimento excelente, voltaria a chamar com certeza.',
+    'Chegou no horário, serviço impecável.',
+    'Muito educada e o trabalho ficou perfeito.',
+    'Demorou um pouco mais que o combinado, mas o resultado valeu a pena.'
+  ];
 
+  // ===== Utilitários =====
   function isDemoMode() {
     return !(window.RG_CONFIG && RG_CONFIG.useSupabase === true);
   }
 
-  function pick(arr) {
-    if (window.RGDemoUtils && RGDemoUtils.pick) return RGDemoUtils.pick(arr);
-    return arr[Math.floor(Math.random() * arr.length)];
-  }
-
-  function randInt(max) {
-    if (window.RGDemoUtils && RGDemoUtils.randInt) return RGDemoUtils.randInt(max);
-    return Math.floor(Math.random() * max);
-  }
+  function rand(max) { return Math.floor(Math.random() * max); }
+  function pick(arr) { return arr[rand(arr.length)]; }
+  function chance(p) { return Math.random() < p; }
 
   function clientUsers() {
     try {
@@ -76,33 +85,11 @@ const RGDemoBot = (() => {
     }
   }
 
-  function pickClient() {
-    const clients = clientUsers();
-    if (!clients.length) return null;
-    // 55% das demandas ficam com a cliente demo principal, para o fluxo
-    // completo (aceitar proposta → concluir → avaliar) ser testável.
-    const demo = clients.find(c => c.id === 'demo-client-1');
-    if (demo && Math.random() < 0.55) return demo;
-    return pick(clients);
-  }
-
-  function services() {
-    return (window.RG_CONFIG && RG_CONFIG.services) || ['Reparos Gerais'];
-  }
-
-  function proServices() {
+  function userById(id) {
     try {
-      const pros = Auth.getProfessionalAccounts();
-      const set = new Set();
-      pros.forEach(p => {
-        const list = (p.professional && p.professional.services && p.professional.services.length)
-          ? p.professional.services
-          : [(p.professional && p.professional.specialty) || ''];
-        list.forEach(s => s && set.add(s));
-      });
-      return [...set];
+      return RGStore.read('rg_users').find(u => u.id === id) || null;
     } catch {
-      return [];
+      return null;
     }
   }
 
@@ -110,10 +97,47 @@ const RGDemoBot = (() => {
     try { return Auth.getProfessionalAccounts(); } catch { return []; }
   }
 
+  function proServices() {
+    const set = new Set();
+    professionals().forEach(p => {
+      const list = (p.professional && p.professional.services && p.professional.services.length)
+        ? p.professional.services
+        : [(p.professional && p.professional.specialty) || ''];
+      list.forEach(s => s && set.add(s));
+    });
+    return [...set];
+  }
+
+  function services() {
+    return (window.RG_CONFIG && RG_CONFIG.services) || ['Reparos Gerais'];
+  }
+
   function suggestedPrice(service) {
     const p = window.RG_CONFIG && RG_CONFIG.servicePrices && RG_CONFIG.servicePrices[service];
     if (!p) return 90;
-    return p.base + randInt(Math.max(1, Math.floor((p.max - p.base) * 0.4)));
+    return p.base + rand(Math.max(1, Math.floor((p.max - p.base) * 0.4)));
+  }
+
+  // Executa fn fingindo que a sessão é do cliente dono da demanda.
+  // Necessário porque review()/clientRespond() validam o usuário logado.
+  function withClientSession(client, fn) {
+    const KEY = 'rg_session';
+    const prev = localStorage.getItem(KEY);
+    localStorage.setItem(KEY, JSON.stringify({ id: client.id, name: client.name, role: 'client' }));
+    try {
+      return fn();
+    } finally {
+      if (prev == null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, prev);
+    }
+  }
+
+  // ===== 1. Criação de demandas aleatórias =====
+  function pickClient() {
+    const clients = clientUsers();
+    if (!clients.length) return null;
+    const demo = clients.find(c => c.id === 'demo-client-1');
+    if (demo && chance(0.55)) return demo;
+    return pick(clients);
   }
 
   function makeDemand() {
@@ -123,28 +147,117 @@ const RGDemoBot = (() => {
     const service = pick(pool.length ? pool : services());
     const neighborhood = pick(NEIGHBORHOODS);
     const street = pick(STREETS);
-    const number = 50 + randInt(950);
-    const date = new Date(Date.now() + (1 + randInt(5)) * 86400000);
-    const desc = pick(DESCRIPTIONS[service] || DESCRIPTIONS['Reparos Gerais']);
-
+    const date = new Date(Date.now() + (1 + rand(5)) * 86400000);
     return {
       userId: client.id,
       service,
       date: date.toISOString().split('T')[0],
       time: pick(TIMES),
       neighborhood,
-      address: `${street}, ${number} — ${neighborhood}, Santo André, SP`,
-      description: desc,
+      address: `${street}, ${50 + rand(950)} — ${neighborhood}, Santo André, SP`,
+      description: pick(DESCRIPTIONS[service] || DESCRIPTIONS['Reparos Gerais']),
       payment: 'pix',
       suggestedPrice: suggestedPrice(service)
     };
   }
 
-  function openCount() {
+  function relevantOpenCount() {
     const pros = professionals();
     return RGDemands.getAll().filter(d =>
       d.status === 'open' && pros.some(p => RGDemands.matchesProfessional(d, p))
     ).length;
+  }
+
+  function ensureOpenDemands() {
+    let created = 0;
+    while (relevantOpenCount() < MIN_OPEN && created < MIN_OPEN) {
+      const data = makeDemand();
+      if (!data) break;
+      RGDemands.create(data);
+      created++;
+    }
+    return created;
+  }
+
+  // ===== 2. Ações do ciclo de vida =====
+  function matchingPros(demand) {
+    return professionals().filter(p => RGDemands.matchesProfessional(demand, p));
+  }
+
+  function actAsProfessional(demand) {
+    const pros = matchingPros(demand).filter(p =>
+      !demand.declinedBy.includes(p.id) &&
+      demand.proposedBy !== p.id &&
+      demand.acceptedBy !== p.id
+    );
+    if (!pros.length) return false;
+    const pro = pick(pros);
+    const roll = Math.random();
+    if (roll < 0.5) {
+      const base = parseFloat(demand.suggestedPrice) || 100;
+      const price = Math.round(base * (0.9 + Math.random() * 0.5) * 100) / 100;
+      return !!RGDemands.propose(demand.id, pro.id, price).ok;
+    }
+    if (roll < 0.8) return !!RGDemands.acceptOriginal(demand.id, pro.id).ok;
+    return !!RGDemands.decline(demand.id, pro.id).ok;
+  }
+
+  function actAsClient(demand) {
+    const client = userById(demand.userId);
+    if (!client) return false;
+    return withClientSession(client, () => {
+      if (demand.status === 'proposed' && demand.proposedBy) {
+        return !!RGDemands.clientRespond(demand.id, chance(0.65)).ok;
+      }
+      if (demand.status === 'accepted') {
+        const proId = demand.acceptedBy || demand.proposedBy;
+        if (proId) return !!RGDemands.complete(demand.id, proId).ok;
+      }
+      if (demand.status === 'completed' && !demand.review) {
+        const rating = 4 + rand(2);
+        const comment = pick(REVIEW_COMMENTS);
+        return !!RGDemands.review(demand.id, rating, comment).ok;
+      }
+      return false;
+    });
+  }
+
+  function lifecycleAction() {
+    const all = RGDemands.getAll();
+    // Prioridade: concluir e avaliar o que já está encaminhado
+    const completable = all.filter(d => d.status === 'accepted');
+    const reviewable = all.filter(d => d.status === 'completed' && !d.review);
+    const respondable = all.filter(d => d.status === 'proposed' && d.proposedBy);
+    const open = all.filter(d => d.status === 'open');
+
+    const buckets = [
+      { list: completable, weight: 3 },
+      { list: reviewable, weight: 2 },
+      { list: respondable, weight: 3 },
+      { list: open, weight: 4 }
+    ].filter(b => b.list.length);
+    if (!buckets.length) return false;
+
+    const totalWeight = buckets.reduce((s, b) => s + b.weight, 0);
+    let roll = Math.random() * totalWeight;
+    let chosen = buckets[0];
+    for (const b of buckets) {
+      roll -= b.weight;
+      if (roll <= 0) { chosen = b; break; }
+    }
+
+    const demand = pick(chosen.list);
+    const fresh = RGDemands.getById(demand.id);
+    if (!fresh) return false;
+
+    if (fresh.status === 'open') return actAsProfessional(fresh);
+    if (fresh.status === 'proposed' && fresh.proposedBy && chance(0.25)) {
+      // a mesma profissional atualiza a contraproposta (muda o valor)
+      const base = parseFloat(fresh.suggestedPrice) || 100;
+      const price = Math.round(base * (0.85 + Math.random() * 0.6) * 100) / 100;
+      return !!RGDemands.propose(fresh.id, fresh.proposedBy, price).ok;
+    }
+    return actAsClient(fresh);
   }
 
   function trimOld() {
@@ -159,7 +272,6 @@ const RGDemoBot = (() => {
     removable.forEach(d => {
       if (excess > 0) { toRemove.add(d.id); excess--; }
     });
-    // se ainda sobrar excesso, remove as mais antigas abertas
     if (excess > 0) {
       all.filter(d => d.status === 'open')
         .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
@@ -171,25 +283,30 @@ const RGDemoBot = (() => {
   function tick() {
     if (!isDemoMode()) return;
     const last = parseInt(localStorage.getItem(LAST_KEY) || '0', 10);
-    const now = Date.now();
-    if (now - last < THROTTLE_MS) return;
-    localStorage.setItem(LAST_KEY, String(now));
+    const nowTs = Date.now();
+    if (nowTs - last < THROTTLE_MS) return;
+    localStorage.setItem(LAST_KEY, String(nowTs));
 
-    let created = 0;
-    while (openCount() < MIN_OPEN && created < MIN_OPEN) {
-      const data = makeDemand();
-      if (!data) break;
-      RGDemands.create(data);
-      created++;
-    }
-    if (created) trimOld();
+    ensureOpenDemands();
+    // 1 a 2 ações do ciclo de vida por ciclo, para a simulação parecer natural
+    const actions = 1 + rand(2);
+    for (let i = 0; i < actions; i++) lifecycleAction();
+    trimOld();
+  }
+
+  function scheduleNext() {
+    setTimeout(() => {
+      tick();
+      scheduleNext();
+    }, MIN_TICK + rand(MAX_TICK - MIN_TICK));
   }
 
   function start() {
     if (!isDemoMode()) return;
     tick();
-    if (!window.__rgDemoBotInterval) {
-      window.__rgDemoBotInterval = setInterval(tick, TICK_MS);
+    if (!window.__rgDemoBotTimer) {
+      window.__rgDemoBotTimer = true;
+      scheduleNext();
     }
   }
 
