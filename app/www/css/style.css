@@ -1707,6 +1707,10 @@ img {
   color: #fff;
   border-bottom-right-radius: 4px;
 }
+.chat-msg.chat-typing {
+  color: var(--text-light);
+  font-style: italic;
+}
 .chat-chips {
   display: flex;
   flex-wrap: wrap;
