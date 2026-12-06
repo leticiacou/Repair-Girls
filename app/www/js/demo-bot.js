@@ -13,9 +13,9 @@ const RGDemoBot = (() => {
   const MIN_PER_PRO = 4;
   const MIN_CLIENTS = 14;
   const MAX_TOTAL = 80;
-  const THROTTLE_MS = 20 * 1000;
-  const MIN_TICK = 30 * 1000;
-  const MAX_TICK = 90 * 1000;
+  const THROTTLE_MS = 3 * 1000;
+  const MIN_TICK = 4 * 1000;
+  const MAX_TICK = 7 * 1000;
 
   const NEIGHBORHOODS = ['Centro', 'Campestre', 'Utinga'];
   const STREETS = [
