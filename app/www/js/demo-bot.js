@@ -18,6 +18,12 @@ const RGDemoBot = (() => {
   const MAX_TICK = 7 * 1000;
 
   const NEIGHBORHOODS = ['Centro', 'Campestre', 'Utinga'];
+  const SHOWCASE_SERVICE = 'Reparos Gerais';
+  const SHOWCASE_COUNT = 12;
+  const SHOWCASE_AREAS = [
+    'Centro', 'Campestre', 'Utinga', 'Paraíso', 'Alto da Boa Vista',
+    'Santa Maria', 'Jardim América', 'Vila Alzira', 'Parque Jaçatuba', 'Campina'
+  ];
   const STREETS = [
     'Rua das Flores', 'Av. Brasil', 'Rua XV de Novembro', 'Rua São João',
     'Av. Dom Pedro II', 'Rua das Acácias', 'Rua Voluntários da Pátria',
@@ -198,8 +204,39 @@ const RGDemoBot = (() => {
     ).length;
   }
 
+  // Mantém SHOWCASE_COUNT demandas abertas de "Reparos Gerais" em
+  // Santo André — visíveis para qualquer profissional, sem filtro de
+  // categoria, para a fila de demonstração nunca ficar vazia.
+  function ensureShowcaseDemands() {
+    const open = RGDemands.getAll().filter(d =>
+      d.demo && d.status === 'open' && d.service === SHOWCASE_SERVICE
+    ).length;
+    let guard = 0;
+    while (open + guard < SHOWCASE_COUNT && guard < SHOWCASE_COUNT) {
+      const client = pickClient();
+      if (!client) break;
+      const neighborhood = pick(SHOWCASE_AREAS);
+      const street = pick(STREETS);
+      const date = new Date(Date.now() + (1 + rand(5)) * 86400000);
+      RGDemands.create({
+        userId: client.id,
+        service: SHOWCASE_SERVICE,
+        date: date.toISOString().split('T')[0],
+        time: pick(TIMES),
+        neighborhood,
+        address: `${street}, ${50 + rand(950)} — ${neighborhood}, Santo André, SP`,
+        description: pick(DESCRIPTIONS[SHOWCASE_SERVICE]),
+        payment: 'pix',
+        suggestedPrice: suggestedPrice(SHOWCASE_SERVICE),
+        demo: true
+      });
+      guard++;
+    }
+  }
+
   // Mantém pelo menos MIN_PER_PRO propostas abertas para CADA profissional.
   function ensureOpenDemands() {
+    ensureShowcaseDemands();
     let created = 0;
     professionals().forEach(pro => {
       let guard = 0;
