@@ -48,6 +48,7 @@
         const target = document.getElementById('tab-' + tab);
         if (target) target.classList.add('active');
         if (tab === 'demands') renderDemands();
+        if (tab === 'clients') renderClients();
         if (tab === 'courses') renderCourses();
         if (tab === 'profile') renderProfile();
         if (tab === 'notifications') renderNotifications();
@@ -170,6 +171,50 @@
       showToast(res.ok ? 'Serviço concluído. A cliente pode avaliar agora.' : res.error);
     }
     render();
+  }
+
+  // ===== Clientes (perfis gerados pelo bot) =====
+  function clientCard(c) {
+    const isBot = (c.id || '').startsWith('demo-client') && c.id !== 'demo-client-1';
+    const tag = isBot ? '<span class="pro-badge">bot</span>' : (c.id === 'demo-client-1' ? '<span class="pro-badge">demo</span>' : '');
+    return `
+      <div class="card" style="padding:1rem;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:0.6rem;">
+          <h4 style="margin:0;">${esc(c.name)}</h4>
+          ${tag}
+        </div>
+        <p class="form-note" style="margin:0.4rem 0;">${esc(c.email)}</p>
+        <p class="form-note" style="margin:0.2rem 0;">📞 ${esc(c.phone || '—')}</p>
+        <p class="form-note" style="margin:0.2rem 0;">🪪 CPF: ${esc(c.cpf || '—')}</p>
+        <p class="form-note" style="margin:0.2rem 0;">📍 ${esc(c.location || '—')}</p>
+      </div>`;
+  }
+
+  function renderClients() {
+    const box = $('#clientsList');
+    if (!box) return;
+    const clients = RGStore.read('rg_users').filter(u => u.role === 'client');
+    if (!clients.length) {
+      box.innerHTML = `<div class="empty-state"><div class="empty-icon">👩</div><p>Nenhum perfil de cliente ainda. O bot cria automaticamente.</p></div>`;
+      return;
+    }
+    box.innerHTML = clients.map(clientCard).join('');
+  }
+
+  function newDemoDemand() {
+    if (!window.RGDemoBot || !RGDemoBot.makeDemand) {
+      showToast('Bot de simulação indisponível.');
+      return;
+    }
+    const data = RGDemoBot.makeDemand();
+    if (!data) {
+      showToast('Não foi possível gerar a demanda.');
+      return;
+    }
+    RGDemands.create(data);
+    showToast(`Nova demanda criada: ${data.service} em ${data.neighborhood} — R$ ${data.suggestedPrice}.`);
+    renderClients();
+    renderDemands();
   }
 
   // ===== Cursos =====
@@ -363,6 +408,11 @@
         const btn = e.target.closest('[data-action]');
         if (btn) handleDemandAction(btn);
       });
+    }
+    const newDemandBtn = $('#newDemoDemandBtn');
+    if (newDemandBtn && !newDemandBtn.dataset.bound) {
+      newDemandBtn.dataset.bound = '1';
+      newDemandBtn.addEventListener('click', newDemoDemand);
     }
     const coursesList = $('#coursesList');
     if (coursesList) {
