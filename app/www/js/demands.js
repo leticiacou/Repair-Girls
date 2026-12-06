@@ -14,7 +14,14 @@ const RGDemands = (() => {
   };
 
   function getAll() {
-    return RGStore.getCollection('bookings').map(normalize);
+    const items = RGStore.getCollection('bookings').map(normalize);
+    // Migração: demandas antigas (ex.: vindas do sync) podem não ter id —
+    // sem ele nenhuma ação funciona ("Demanda não encontrada").
+    if (items.some(d => d.id == null)) {
+      items.forEach(d => { if (d.id == null) d.id = RGStore.uid('bk'); });
+      saveAll(items);
+    }
+    return items;
   }
 
   function saveAll(items) {
@@ -166,9 +173,38 @@ const RGDemands = (() => {
   }
 
   function acceptOriginal(demandId, proUserId) {
+    const pro = Auth.getProfessionalById(proUserId);
     const demand = getById(demandId);
-    if (!demand) return { ok: false, error: 'Demanda não encontrada.' };
-    return propose(demandId, proUserId, demand.suggestedPrice);
+    if (!pro || !demand) return { ok: false, error: 'Demanda ou profissional não encontrada.' };
+    if (!['open', 'proposed'].includes(demand.status)) return { ok: false, error: 'Esta demanda não aceita mais propostas.' };
+    if (demand.acceptedBy) return { ok: false, error: 'Demanda já aceita por outra profissional.' };
+    if (demand.proposedBy && demand.proposedBy !== proUserId) return { ok: false, error: 'Esta demanda já está em negociação com outra profissional.' };
+    if (!demand.demo && !matchesProfessional(demand, pro)) {
+      return { ok: false, error: 'Esta demanda não é compatível com sua área de atuação/atendimento.' };
+    }
+
+    // Aceite direto: a demanda já nasce aceita, sem precisar da cliente aprovar.
+    const price = parseFloat(demand.suggestedPrice) || demand.proposedPrice || null;
+    const updated = save({
+      ...demand,
+      status: 'accepted',
+      acceptedBy: proUserId,
+      proposedBy: proUserId,
+      proposedByName: pro.name,
+      proposedPrice: price,
+      professionalId: proUserId,
+      professional: pro.name,
+      respondedAt: RGStore.nowISO()
+    });
+
+    RGStore.createNotification(
+      demand.userId,
+      'Profissional encontrada!',
+      `${pro.name} aceitou seu pedido de "${demand.service}" por ${formatMoney(price)}.`,
+      demand.id,
+      'painel.html'
+    );
+    return { ok: true, demand: updated };
   }
 
   function decline(demandId, proUserId) {

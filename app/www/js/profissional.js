@@ -190,7 +190,7 @@
       showToast(res.ok ? 'Contraproposta enviada para a cliente.' : res.error);
     } else if (action === 'accept') {
       const res = RGDemands.acceptOriginal(id, user.id);
-      showToast(res.ok ? 'Você aceitou pelo preço sugerido. Aguardando a cliente.' : res.error);
+      showToast(res.ok ? 'Demanda aceita! Ela já está na aba "Aceitas".' : res.error);
     } else if (action === 'decline') {
       if (!confirm('Recusar esta demanda? Ela sairá da sua lista.')) return;
       const res = RGDemands.decline(id, user.id);
