@@ -6,11 +6,11 @@
 window.RG_CONFIG = {
   appName: 'Repair Girls',
   // Cole aqui a URL do seu projeto Supabase (ex.: https://xxxx.supabase.co)
-  supabaseUrl: '',
+  supabaseUrl: 'https://cafjgbywxjoffjfnoopo.supabase.co',
   // Cole aqui a chave pública anon (NÃO é a service_role)
-  supabaseAnonKey: '',
+  supabaseAnonKey: 'sb_publishable_sYDpwyA1nhhxDIOn0aYjHQ_KS9Qigh7',
   // true = tenta usar Supabase | false = modo demo local
-  useSupabase: false,
+  useSupabase: true,
 
   services: [
     'Elétrica',
